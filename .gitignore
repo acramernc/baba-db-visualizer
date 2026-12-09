@@ -1,0 +1,11 @@
+# Credentials: never commit
+secrets.toml
+
+# Local DuckDB files
+*.duckdb
+*.duckdb.wal
+
+# Python / Jupyter
+.venv/
+__pycache__/
+.ipynb_checkpoints/
