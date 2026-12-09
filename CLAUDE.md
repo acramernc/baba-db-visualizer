@@ -2,6 +2,14 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Never connect to the live database
+
+Never connect to the live MySQL server, for any reason, including read-only queries, schema lookups and verifying a change.
+
+- Do not call `connect()` or `copy_to_local()` (which connects through it), run notebook cells that call them, or reach the server any other way, such as a MySQL client or your own script using `secrets.toml`.
+- For data and schema questions, use the snapshot through `connect_local(read_only=True)`.
+- If `local.duckdb` is missing, stale or locked by another process, stop and tell the user. Do not fall back to the live server, and leave refreshing the snapshot to the user.
+
 ## What this is
 
 Querying a MySQL database through DuckDB from a Jupyter notebook. `db.py` holds all the logic; `explore.ipynb` is the working notebook that imports it.
@@ -16,7 +24,7 @@ python -m venv .venv
 .venv\Scripts\jupyter lab explore.ipynb
 ```
 
-There is no build step, test suite or linter. To verify a change to `db.py`, import and call it with `.venv\Scripts\python`; this uses the real MySQL server configured in `secrets.toml`.
+There is no build step, test suite or linter. To verify a change, use `.venv\Scripts\python` with only code that stays off the live server. If a change to `db.py` can only be verified by connecting, say it is unverified and let the user run it.
 
 ## Architecture
 

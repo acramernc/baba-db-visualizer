@@ -105,8 +105,12 @@ def copy_to_local(path=LOCAL_PATH, secrets_path=SECRETS_PATH):
     return counts
 
 
-def connect_local(path=LOCAL_PATH, read_only=False):
-    """Open the local copy made by copy_to_local(). Tables need no prefix."""
+def connect_local(path=LOCAL_PATH, read_only=True):
+    """Open the local copy made by copy_to_local(). Tables need no prefix.
+
+    Read-only by default, so several processes can have the file open at once.
+    read_only=False allows writes, but locks the file against every other process.
+    """
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"{path} not found. Run copy_to_local() first.")

@@ -37,8 +37,18 @@ local = connect_local()
 local.sql("SELECT * FROM dow LIMIT 10")
 ```
 
-`local.duckdb` is gitignored. Changes you make there stay local, and the next
-`copy_to_local()` overwrites them. Close `local` (`local.close()`) before refreshing.
-Views are saved as tables, and keys and indexes are not copied.
+`local.duckdb` is gitignored. `connect_local()` opens it read-only, so a notebook and other
+processes can use it at the same time. To change data, close every other connection and use
+`connect_local(read_only=False)`, which locks the file until you close it. Changes stay
+local, and the next `copy_to_local()` overwrites them. Close all connections
+(`local.close()`) before refreshing. Views are saved as tables, and keys and indexes are
+not copied.
 
 The first connection downloads DuckDB's `mysql` extension, so it needs internet access.
+
+## Visualization
+
+Plotly and NetworkX are in `requirements.txt`, with pandas and NumPy to carry query
+results into them (`local.sql(...).df()`). The last cells of `explore.ipynb` show a bar
+chart, a network graph and two line charts of voice minutes per person (running total and
+weekly), drawn from the local copy.

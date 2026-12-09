@@ -1,2 +1,6 @@
 duckdb
 jupyterlab
+plotly
+networkx
+pandas
+numpy
