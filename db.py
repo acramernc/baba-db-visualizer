@@ -6,6 +6,7 @@ from pathlib import Path
 import duckdb
 
 SECRETS_PATH = Path(__file__).with_name("secrets.toml")
+LOCAL_PATH = Path(__file__).with_name("local.duckdb")
 REQUIRED_KEYS = ("host", "port", "database", "user", "password")
 
 
@@ -61,3 +62,52 @@ def connect(alias="mysql_db", read_only=True, secrets_path=SECRETS_PATH):
         options += ", READ_ONLY"
     con.execute(f'ATTACH \'\' AS "{alias}" ({options})')
     return con
+
+
+def _identifier(name):
+    """Quote a name as a SQL identifier."""
+    return '"' + name.replace('"', '""') + '"'
+
+
+def copy_to_local(path=LOCAL_PATH, secrets_path=SECRETS_PATH):
+    """Copy every table and view of the MySQL database into a local DuckDB file.
+
+    Each run replaces the file, discarding any local changes. Views are saved as
+    tables; keys and indexes are not copied. Returns {table_name: row_count}.
+    """
+    path = Path(path)
+    schema = load_mysql_config(secrets_path)["database"]
+    # Build beside the target, so a failed run leaves the previous copy intact.
+    partial = path.with_name(path.name + ".partial")
+    partial.unlink(missing_ok=True)
+
+    counts = {}
+    with connect(secrets_path=secrets_path) as con:
+        con.execute(f"ATTACH {_quote(partial)} AS snapshot")
+        tables = con.execute(
+            """
+            SELECT table_name FROM information_schema.tables
+            WHERE table_catalog = 'mysql_db' AND table_schema = ?
+            ORDER BY table_name
+            """,
+            [schema],
+        ).fetchall()
+        if not tables:
+            raise RuntimeError(f"No tables found in MySQL database {schema!r}")
+        for (table,) in tables:
+            target = f"snapshot.main.{_identifier(table)}"
+            source = f"mysql_db.{_identifier(schema)}.{_identifier(table)}"
+            con.execute(f"CREATE TABLE {target} AS SELECT * FROM {source}")
+            counts[table] = con.execute(f"SELECT count(*) FROM {target}").fetchone()[0]
+        con.execute("DETACH snapshot")
+
+    partial.replace(path)
+    return counts
+
+
+def connect_local(path=LOCAL_PATH, read_only=False):
+    """Open the local copy made by copy_to_local(). Tables need no prefix."""
+    path = Path(path)
+    if not path.exists():
+        raise FileNotFoundError(f"{path} not found. Run copy_to_local() first.")
+    return duckdb.connect(str(path), read_only=read_only)

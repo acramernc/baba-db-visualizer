@@ -4,6 +4,8 @@ secrets.toml
 # Local DuckDB files
 *.duckdb
 *.duckdb.wal
+*.duckdb.partial
+*.duckdb.partial.wal
 
 # Python / Jupyter
 .venv/
